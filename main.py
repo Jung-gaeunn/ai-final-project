@@ -28,7 +28,12 @@ def 정제(행들, 설정):
     버림 = {"수치가 비어 있음": 0, "숫자가 아님": 0, "범위 밖": 0}
 
     for 행 in 행들:
-        분류 = 행[설정["분류열"]]
+        분류 = 행[설정["분류열"]].strip().replace(" ", "")
+        분류 = {
+            "English": "영어",
+            "Math": "수학",
+            "Programming": "프로그래밍",
+        }.get(분류, 분류)
         원값 = 행[설정["수치열"]]
 
         if 원값 is None or 원값.strip() == "":
@@ -36,7 +41,7 @@ def 정제(행들, 설정):
             continue
 
         try:
-            값 = int(원값)
+            값 = int(원값.replace(",", ""))
         except ValueError:
             버림["숫자가 아님"] += 1
             continue
@@ -113,3 +118,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+
