@@ -9,6 +9,8 @@
     13주차의 첫 번째 일입니다. 고치기 전에 「명세」부터 복원하세요.
 """
 import csv
+import sys
+from datetime import datetime
 
 import config
 
@@ -103,8 +105,65 @@ def 분석하고_출력하기(남김, 설정):
         print("전체 평균: 분석할 행이 없습니다")
 
 
+def 기간별_합계(남김, 기간단위):
+    """주 또는 월별로 분류 합계를 계산한다."""
+    if 기간단위 not in ("주", "월"):
+        raise ValueError("기간단위는 '주' 또는 '월'이어야 합니다")
+
+    결과 = {}
+    for 날짜, 분류, 값 in 남김:
+        날짜값 = datetime.strptime(날짜, "%Y-%m-%d")
+        if 기간단위 == "주":
+            연도, 주차, _ = 날짜값.isocalendar()
+            기간 = "%d-W%02d" % (연도, 주차)
+        else:
+            기간 = 날짜값.strftime("%Y-%m")
+
+        if 기간 not in 결과:
+            결과[기간] = {}
+        결과[기간][분류] = 결과[기간].get(분류, 0) + 값
+
+    return 결과
+
+
+def 기간별_출력(남김, 기간단위, 단위):
+    """주 또는 월별 분류 합계를 화면에 출력한다."""
+    결과 = 기간별_합계(남김, 기간단위)
+    print()
+    print("[%s별 분류 합계]" % 기간단위)
+    for 기간 in sorted(결과):
+        print("  %s" % 기간)
+        for 분류 in sorted(결과[기간], key=lambda 항목: -결과[기간][항목]):
+            print("    %-12s %10s %s" % (
+                분류, format(결과[기간][분류], ","), 단위))
+
+
+def 내보내기(합계, 경로="결과.csv"):
+    """분류별 합계를 새 CSV 파일로 저장한다."""
+    with open(경로, "w", encoding="utf-8-sig", newline="") as 파일:
+        쓰기 = csv.writer(파일)
+        쓰기.writerow(["분류", "합계"])
+        for 분류, 값 in sorted(합계.items(), key=lambda 항목: -항목[1]):
+            쓰기.writerow([분류, 값])
+
+
+def 설정_고르기(인자=None):
+    """명령행 인자 또는 config.py의 기본 도메인 설정을 돌려준다."""
+    인자들 = sys.argv[1:] if 인자 is None else [인자]
+    if len(인자들) > 1:
+        raise SystemExit("사용법: python main.py [도메인]")
+
+    이름 = 인자들[0] if 인자들 else config.사용할_도메인
+    if 이름 not in config.DOMAINS:
+        가능한_도메인 = ", ".join(config.DOMAINS)
+        raise SystemExit(
+            "알 수 없는 도메인 '%s'. 가능한 도메인: %s"
+            % (이름, 가능한_도메인))
+    return config.DOMAINS[이름]
+
+
 def main():
-    설정 = config.설정()
+    설정 = 설정_고르기()
     print("=== %s 분석 ===" % 설정["이름"])
 
     행들 = 읽기(설정["파일"])
@@ -117,6 +176,12 @@ def main():
         " · ".join("%s %d" % (k, v) for k, v in 버림.items())))
 
     분석하고_출력하기(남김, 설정)
+    기간별_출력(남김, "주", 설정["단위"])
+    기간별_출력(남김, "월", 설정["단위"])
+
+    합계 = {분류: 통계[0] for 분류, 통계 in 묶기(남김).items()}
+    내보내기(합계)
+    print("\n합계 CSV 저장: 결과.csv")
 
 
 if __name__ == "__main__":

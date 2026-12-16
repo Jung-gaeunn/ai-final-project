@@ -1,6 +1,16 @@
+import csv
+
 import pytest
 
-from main import 분석하고_출력하기, 읽기, 정제
+import config
+from main import (
+	내보내기,
+	기간별_합계,
+	설정_고르기,
+	분석하고_출력하기,
+	읽기,
+	정제,
+)
 
 
 공부시간_설정 = {
@@ -82,4 +92,48 @@ def test_쉼표가_있는_수치는_숫자로_변환한뒤_범위검사한다():
 	assert 남김 == []
 	assert 버림["숫자가 아님"] == 0
 	assert 버림["범위 밖"] == 1
+
+
+def test_명령행_인자가_없으면_config의_기본도메인을_사용한다(monkeypatch):
+	monkeypatch.setattr("main.sys.argv", ["main.py"])
+
+	assert 설정_고르기() == config.DOMAINS["공부시간"]
+
+
+def test_명령행_인자로_도메인을_선택할_수_있다():
+	assert 설정_고르기("소비기록")["파일"] == "data/소비기록.csv"
+
+
+def test_알수없는_도메인은_가능한_값을_안내한다():
+	with pytest.raises(SystemExit, match="가능한 도메인"):
+		설정_고르기("없는도메인")
+
+
+def test_주별_월별로_분류합계를_계산한다():
+	남김 = [
+		("2026-01-04", "영어", 30),
+		("2026-01-05", "영어", 20),
+		("2026-02-01", "수학", 40),
+	]
+
+	assert 기간별_합계(남김, "주") == {
+		"2026-W01": {"영어": 30},
+		"2026-W02": {"영어": 20},
+		"2026-W05": {"수학": 40},
+	}
+	assert 기간별_합계(남김, "월") == {
+		"2026-01": {"영어": 50},
+		"2026-02": {"수학": 40},
+	}
+
+
+def test_합계를_엑셀에서_읽을수있는_csv로_내보낸다(tmp_path):
+	경로 = tmp_path / "결과.csv"
+
+	내보내기({"수학": 30, "영어": 90}, 경로)
+
+	with 경로.open(encoding="utf-8-sig", newline="") as 파일:
+		행들 = list(csv.reader(파일))
+
+	assert 행들 == [["분류", "합계"], ["영어", "90"], ["수학", "30"]]
 
